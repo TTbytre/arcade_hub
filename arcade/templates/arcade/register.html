@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация — Mini-Arcade Hub</title>
+    <style>
+        body { background:#0b1020; color:#f8fafc; font-family:Segoe UI,Arial,sans-serif; display:flex; justify-content:center; align-items:center; min-height:100vh; margin:0; }
+        .box { width:100%; max-width:420px; background:#151d33; border:1px solid #283556; border-radius:16px; padding:24px; }
+        input { width:100%; padding:10px; margin:6px 0 10px; border-radius:8px; border:1px solid #334155; background:#0b1020; color:#fff; box-sizing:border-box; }
+        button { width:100%; padding:11px; border:none; border-radius:10px; background:#eab308; color:#1c1917; font-weight:700; cursor:pointer; }
+        a { color:#22c55e; text-decoration:none; }
+        .helptext { font-size:11px; color:#94a3b8; display:block; margin-bottom:8px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h2>Регистрация игрока</h2>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Создать аккаунт</button>
+    </form>
+    <p style="margin-top:14px;font-size:14px;color:#94a3b8;">Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
+</div>
+</body>
+</html>

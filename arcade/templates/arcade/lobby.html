@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Mini-Arcade Hub</title>
+    <style>
+        body { background:#0b1020; color:#f8fafc; font-family:Segoe UI,Arial,sans-serif; margin:0; padding:24px; }
+        .wrap { max-width:860px; margin:0 auto; }
+        .card { background:#151d33; border:1px solid #283556; border-radius:16px; padding:20px; margin-bottom:18px; }
+        .top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+        .btn { padding:10px 16px; border:none; border-radius:10px; font-weight:700; cursor:pointer; }
+        .btn-green { background:#22c55e; color:#052e16; }
+        .btn-yellow { background:#eab308; color:#1c1917; }
+        .btn-dark { background:#334155; color:#fff; }
+        .pad { height:170px; border-radius:12px; display:flex; justify-content:center; align-items:center; font-size:18px; font-weight:700; cursor:pointer; user-select:none; margin-top:10px; }
+        .wait { background:#7f1d1d; color:#fecaca; }
+        .go { background:#15803d; color:#dcfce7; }
+        .idle { background:#0b1020; border:1px dashed #475569; color:#cbd5e1; }
+        input { padding:9px 12px; border-radius:8px; border:1px solid #334155; background:#0b1020; color:#fff; }
+        table { width:100%; border-collapse:collapse; margin-top:10px; }
+        th, td { text-align:left; padding:8px; border-bottom:1px solid #283556; font-size:14px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="card top">
+        <div>
+            <h1 style="margin:0;">Игрок: {{ user.username }}</h1>
+            <p style="margin:6px 0 0;color:#94a3b8;">
+                Лучшая реакция: <b>{% if best_reaction %}{{ best_reaction }} мс{% else %}—{% endif %}</b> ·
+                Лучший счёт: <b>{% if best_math %}{{ best_math }} очков{% else %}—{% endif %}</b>
+            </p>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-dark">Выйти</button>
+        </form>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2 style="margin-top:0;">1. Реакция</h2>
+            <p style="color:#94a3b8;font-size:14px;">Нажми «Старт», дождись зелёного экрана и кликни как можно быстрее.</p>
+            <button type="button" class="btn btn-green" onclick="startReaction()">Старт</button>
+            <div id="reactPad" class="pad idle" onclick="clickReaction()">Нажми Старт</div>
+            <form id="reactForm" method="post" style="display:none;margin-top:10px;">
+                {% csrf_token %}
+                <input type="hidden" name="game" value="reaction">
+                <input type="hidden" id="reactScore" name="score">
+                <button type="submit" class="btn btn-yellow" style="width:100%;">Сохранить результат</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0;">2. Быстрый счёт</h2>
+            <p id="mathQuestion" style="font-size:20px;font-weight:700;">Нажми «Новый пример»</p>
+            <button type="button" class="btn btn-yellow" onclick="newMath()">Новый пример</button>
+            <div style="margin-top:12px;">
+                <input type="number" id="mathAnswer" placeholder="Твой ответ">
+                <button type="button" class="btn btn-green" onclick="checkMath()">Проверить</button>
+            </div>
+            <p id="mathStatus" style="color:#94a3b8;font-size:14px;min-height:20px;"></p>
+            <form id="mathForm" method="post" style="display:none;">
+                {% csrf_token %}
+                <input type="hidden" name="game" value="math">
+                <input type="hidden" id="mathScore" name="score" value="10">
+                <button type="submit" class="btn btn-yellow" style="width:100%;">Зачислить +10 очков</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 style="margin-top:0;">Последние попытки</h2>
+        <table>
+            <tr><th>Режим</th><th>Результат</th><th>Дата</th></tr>
+            {% for item in recent_scores %}
+            <tr>
+                <td>{{ item.get_game_display }}</td>
+                <td><b>{{ item.score }}</b></td>
+                <td>{{ item.created_at|date:"d.m.Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" style="color:#94a3b8;">Пока попыток нет — сыграй первый раунд!</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+
+<script>
+let state = 'idle', startTime = 0, timerId = null, expected = null;
+
+function startReaction() {
+    clearTimeout(timerId);
+    state = 'wait';
+    document.getElementById('reactForm').style.display = 'none';
+    const pad = document.getElementById('reactPad');
+    pad.className = 'pad wait';
+    pad.textContent = 'Жди зелёный...';
+    const delay = 1000 + Math.random() * 2200;
+    timerId = setTimeout(() => {
+        state = 'go';
+        startTime = performance.now();
+        pad.className = 'pad go';
+        pad.textContent = 'ЖМИ СЕЙЧАС!';
+    }, delay);
+}
+
+function clickReaction() {
+    const pad = document.getElementById('reactPad');
+    if (state === 'wait') {
+        clearTimeout(timerId);
+        state = 'idle';
+        pad.className = 'pad idle';
+        pad.textContent = 'Слишком рано! Нажми Старт';
+    } else if (state === 'go') {
+        const ms = Math.round(performance.now() - startTime);
+        state = 'idle';
+        pad.className = 'pad idle';
+        pad.textContent = 'Твоя реакция: ' + ms + ' мс';
+        document.getElementById('reactScore').value = ms;
+        document.getElementById('reactForm').style.display = 'block';
+    }
+}
+
+function newMath() {
+    const a = Math.floor(Math.random() * 20) + 2;
+    const b = Math.floor(Math.random() * 15) + 2;
+    expected = a + b;
+    document.getElementById('mathQuestion').textContent = a + ' + ' + b + ' = ?';
+    document.getElementById('mathAnswer').value = '';
+    document.getElementById('mathStatus').textContent = '';
+    document.getElementById('mathForm').style.display = 'none';
+}
+
+function checkMath() {
+    if (expected === null) return;
+    const val = parseInt(document.getElementById('mathAnswer').value, 10);
+    if (val === expected) {
+        document.getElementById('mathStatus').textContent = 'Верно! Можно сохранить очки.';
+        document.getElementById('mathForm').style.display = 'block';
+    } else {
+        document.getElementById('mathStatus').textContent = 'Неверно, попробуй ещё раз.';
+    }
+}
+</script>
+</body>
+</html>
